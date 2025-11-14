@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Mini Sistema - Admin y Usuario</title>
+<style>
+    body { font-family: Arial; background:#f2f2f2; margin:0; padding:20px; }
+    .card { background:white; padding:20px; max-width:400px; margin:auto; border-radius:8px; }
+    input, button { width:100%; padding:10px; margin-top:10px; }
+    .hidden { display:none; }
+    .product { border:1px solid #ccc; padding:10px; margin:10px 0; }
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div id="login" class="card">
+    <h2>Iniciar Sesión</h2>
+    <input id="loginUser" placeholder="Usuario">
+    <input id="loginPass" type="password" placeholder="Contraseña">
+    <button onclick="login()">Entrar</button>
+
+    <h3>Registro</h3>
+    <input id="regUser" placeholder="Nuevo usuario">
+    <input id="regPass" type="password" placeholder="Nueva contraseña">
+    <select id="regRole">
+        <option value="user">Usuario</option>
+        <option value="admin">Admin</option>
+    </select>
+    <button onclick="register()">Registrar</button>
+</div>
+
+<!-- PANEL ADMIN -->
+<div id="adminPanel" class="card hidden">
+    <h2>Panel Admin</h2>
+    <h3>Agregar producto</h3>
+    <input id="prodName" placeholder="Nombre del producto">
+    <input id="prodPrice" type="number" placeholder="Precio">
+    <input id="prodImg" type="file" accept="image/*">
+    <button onclick="addProduct()">Agregar</button>
+
+    <h3>Productos</h3>
+    <div id="adminProducts"></div>
+
+    <button onclick="logout()">Cerrar sesión</button>
+</div>
+
+<!-- PANEL USUARIO -->
+<div id="userPanel" class="card hidden">
+    <h2>Tienda</h2>
+    <div id="store"></div>
+
+    <h3>Historial de compras</h3>
+    <div id="history"></div>
+
+    <button onclick="logout()">Cerrar sesión</button>
+</div>
+
+<script>
+/* -------- SISTEMA DE USUARIOS -------- */
+let users = JSON.parse(localStorage.getItem("users")) || {
+    admin: { pass: "1234", role: "admin" }
+};
+let logged = null;
+
+/* -------- SISTEMA DE PRODUCTOS -------- */
+let products = JSON.parse(localStorage.getItem("products")) || [];
+
+/* -------- HISTORIAL -------- */
+let history = JSON.parse(localStorage.getItem("history")) || {};
+
+function saveAll() {
+    localStorage.setItem("users", JSON.stringify(users));
+    localStorage.setItem("products", JSON.stringify(products));
+    localStorage.setItem("history", JSON.stringify(history));
+}
+
+/* -------- LOGIN -------- */
+function register() {
+    let u = regUser.value;
+    let p = regPass.value;
+    let r = regRole.value;
+
+    if (!u || !p) return alert("Completa todos los campos.");
+    if (users[u]) return alert("Ese usuario ya existe.");
+
+    users[u] = { pass: p, role: r };
+    saveAll();
+    alert("Registrado correctamente.");
+}
+
+function login() {
+    let u = loginUser.value;
+    let p = loginPass.value;
+
+    if (!users[u] || users[u].pass !== p) {
+        alert("Usuario o contraseña incorrectos");
+        return;
+    }
+    logged = u;
+
+    document.getElementById("login").classList.add("hidden");
+
+    if (users[u].role === "admin") showAdmin();
+    else showUser();
+}
+
+/* -------- PANEL ADMIN -------- */
+function showAdmin() {
+    adminPanel.classList.remove("hidden");
+    renderAdminProducts();
+}
+
+function addProduct() {
+    let name = prodName.value;
+    let price = prodPrice.value;
+    let file = prodImg.files[0];
+
+    if (!name || !price || !file) return alert("Completa todo");
+
+    let reader = new FileReader();
+    reader.onload = function(e) {
+        products.push({
+            id: Date.now(),
+            name,
+            price,
+            img: e.target.result
+        });
+        saveAll();
+        renderAdminProducts();
+        prodName.value = "";
+        prodPrice.value = "";
+        prodImg.value = "";
+    };
+    reader.readAsDataURL(file);
+}
+
+function deleteProduct(id) {
+    products = products.filter(p => p.id !== id);
+    saveAll();
+    renderAdminProducts();
+}
+
+function renderAdminProducts() {
+    adminProducts.innerHTML = "";
+    products.forEach(p => {
+        adminProducts.innerHTML += `
+            <div class="product">
+                <img src="${p.img}" width="100"><br>
+                <b>${p.name}</b> - $${p.price}<br>
+                <button onclick="deleteProduct(${p.id})">Eliminar</button>
+            </div>
+        `;
+    });
+}
+
+/* -------- PANEL USUARIO -------- */
+function showUser() {
+    userPanel.classList.remove("hidden");
+    renderStore();
+    renderHistory();
+}
+
+function renderStore() {
+    store.innerHTML = "";
+    products.forEach(p => {
+        store.innerHTML += `
+            <div class="product">
+                <img src="${p.img}" width="100"><br>
+                <b>${p.name}</b> - $${p.price}<br>
+                <button onclick="buy(${p.id})">Comprar</button>
+            </div>
+        `;
+    });
+}
+
+function buy(id) {
+    let product = products.find(p => p.id === id);
+    if (!history[logged]) history[logged] = [];
+    history[logged].push(product);
+    saveAll();
+    renderHistory();
+    alert("Compra realizada");
+}
+
+function renderHistory() {
+    let h = history[logged] || [];
+    history.innerHTML = h.map(p => `<div>${p.name} - $${p.price}</div>`).join("");
+}
+
+/* -------- LOGOUT -------- */
+function logout() {
+    logged = null;
+    adminPanel.classList.add("hidden");
+    userPanel.classList.add("hidden");
+    login.classList.remove("hidden");
+}
+</script>
+
+</body>
+</html>
